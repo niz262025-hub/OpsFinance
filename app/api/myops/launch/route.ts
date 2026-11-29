@@ -19,6 +19,8 @@ export async function POST(request:NextRequest) {
   } catch (error) {
     if (process.env.VERCEL_ENV === 'preview') {
       const stages: Record<string, string> = {
+        'SSO identity bridge is not configured.': 'identity_client_configuration',
+        'Invalid server broker configuration.': 'identity_broker_configuration',
         'Invalid MYOPS grant.': 'grant_validation',
         'Invalid MYOPS organization.': 'organization_claim',
         'MYOPS organization denied.': 'organization_entitlement',
