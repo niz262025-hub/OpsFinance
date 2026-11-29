@@ -27,6 +27,19 @@ async function mappedIdentity(userRef: string, configured = clients(), onboardin
   if (bound) query = query.eq('organization_id', organizationId!);
   const { data: existing, error } = await query.maybeSingle();
   let mapping=existing;
+  const uatOrganization = process.env.OPSFINANCE_UAT_PROVISION_ORGANIZATION_ID;
+  const uatBusiness = process.env.OPSFINANCE_UAT_PROVISION_BUSINESS_ID;
+  if (bound && !error && !mapping && onboardingProfile !== null
+    && typeof onboardingProfile === 'object'
+    && 'uat_workspace_provisioning' in onboardingProfile && onboardingProfile.uat_workspace_provisioning === true
+    && url === 'https://tfwizcztyktdurmiynzs.supabase.co'
+    && process.env.OPSFINANCE_MYOPS_PROVISIONING_READY === 'true'
+    && organizationId && organizationId === uatOrganization
+    && uatBusiness && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(uatBusiness)) {
+    mapping = await provisionFinanceIdentity(admin,userRef,onboardingProfile,{
+      organizationId, businessId:uatBusiness,
+    });
+  }
   if(!bound&&!error&&!mapping&&onboardingProfile!==undefined&&process.env.VERCEL_ENV==='preview'
     &&process.env.OPSFINANCE_MYOPS_PROVISIONING_READY==='true') {
     mapping=await provisionFinanceIdentity(admin,userRef,onboardingProfile);
