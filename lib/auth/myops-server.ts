@@ -52,28 +52,41 @@ async function mappedIdentity(userRef: string, configured = clients(), onboardin
   return { url, key, admin, mapping };
 }
 export async function establishMyopsSession(ticket: string): Promise<AppSession> {
-  const config = ssoConfig();
-  const grant = await redeemMyopsTicket(config.transport, ticket);
-  const organizationId = process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true' ? grant.organization_id?.toLowerCase() : undefined;
-  // Check access before provisioning or minting any local identity/session.
-  await checkAccess(config.transport,grant.session_id,true,organizationId);
-  const { url, key, admin, mapping } = await mappedIdentity(grant.user_ref,clients(),grant.onboarding_profile,organizationId);
-  const { data: identity, error: identityError } = await admin.auth.admin.getUserById(mapping.supabase_user_id);
-  const user = identity.user;
-  if (identityError || !user?.email || !user.email_confirmed_at) throw new Error('Mapped identity is unavailable.');
-  // Admin generates a server-only one-time proof for the explicitly provisioned identity.
-  // No email matching, browser OTP or service-role data client.
-  const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type:'magiclink', email:user.email });
-  if (linkError || link.user?.id !== user.id || !link.properties?.hashed_token) throw new Error('Identity exchange failed.');
-  const client = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:myopsBrokerHeaders()}});
-  const { data, error } = await client.auth.verifyOtp({type:'magiclink',token_hash:link.properties.hashed_token});
-  if (error || data.user?.id !== mapping.supabase_user_id || !data.session?.access_token || !data.session.expires_at) throw new Error('Identity exchange failed.');
-  const { data: member, error: memberError } = await client.from('business_members').select('business_id')
-    .eq('user_id',user.id).eq('business_id',mapping.business_id).maybeSingle();
-  if (memberError || !member) throw new Error('Business access denied.');
-  await checkAccess(config.transport,grant.session_id,true,organizationId);
-  return {version:1, sessionId:grant.session_id,userRef:grant.user_ref,userId:user.id,businessId:mapping.business_id,
-    accessToken:data.session.access_token,expiresAt:Math.min(data.session.expires_at*1000,Date.now()+grant.max_session_seconds*1000), ...(organizationId ? { organizationId } : {})};
+  let stage = 'broker_grant';
+  try {
+    const config = ssoConfig();
+    const grant = await redeemMyopsTicket(config.transport, ticket);
+    const organizationId = process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true' ? grant.organization_id?.toLowerCase() : undefined;
+    // Check access before provisioning or minting any local identity/session.
+    stage = 'initial_entitlement';
+    await checkAccess(config.transport,grant.session_id,true,organizationId);
+    stage = 'identity_and_workspace_provisioning';
+    const { url, key, admin, mapping } = await mappedIdentity(grant.user_ref,clients(),grant.onboarding_profile,organizationId);
+    stage = 'local_identity_lookup';
+    const { data: identity, error: identityError } = await admin.auth.admin.getUserById(mapping.supabase_user_id);
+    const user = identity.user;
+    if (identityError || !user?.email || !user.email_confirmed_at) throw new Error('Mapped identity is unavailable.');
+    // Admin generates a server-only one-time proof for the explicitly provisioned identity.
+    // No email matching, browser OTP or service-role data client.
+    stage = 'local_identity_proof';
+    const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type:'magiclink', email:user.email });
+    if (linkError || link.user?.id !== user.id || !link.properties?.hashed_token) throw new Error('Identity exchange failed.');
+    const client = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:myopsBrokerHeaders()}});
+    stage = 'local_identity_exchange';
+    const { data, error } = await client.auth.verifyOtp({type:'magiclink',token_hash:link.properties.hashed_token});
+    if (error || data.user?.id !== mapping.supabase_user_id || !data.session?.access_token || !data.session.expires_at) throw new Error('Identity exchange failed.');
+    stage = 'local_workspace_membership';
+    const { data: member, error: memberError } = await client.from('business_members').select('business_id')
+      .eq('user_id',user.id).eq('business_id',mapping.business_id).maybeSingle();
+    if (memberError || !member) throw new Error('Business access denied.');
+    stage = 'final_entitlement';
+    await checkAccess(config.transport,grant.session_id,true,organizationId);
+    return {version:1, sessionId:grant.session_id,userRef:grant.user_ref,userId:user.id,businessId:mapping.business_id,
+      accessToken:data.session.access_token,expiresAt:Math.min(data.session.expires_at*1000,Date.now()+grant.max_session_seconds*1000), ...(organizationId ? { organizationId } : {})};
+  } catch (error) {
+    if (process.env.VERCEL_ENV === 'preview') console.warn('opsfinance_session_stage_failed', stage);
+    throw error;
+  }
 }
 export async function verifiedMyopsClient(activity = false) {
   const config = ssoConfig();
