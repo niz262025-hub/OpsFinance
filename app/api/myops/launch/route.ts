@@ -16,7 +16,23 @@ export async function POST(request:NextRequest) {
     const response=NextResponse.json({ok:true},{headers});
     response.cookies.set(MYOPS_COOKIE,sealSession(session,config.secret),{httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:Math.max(0,Math.floor((session.expiresAt-Date.now())/1000))});
     return response;
-  } catch {
+  } catch (error) {
+    if (process.env.VERCEL_ENV === 'preview') {
+      const stages: Record<string, string> = {
+        'Invalid MYOPS grant.': 'grant_validation',
+        'Invalid MYOPS organization.': 'organization_claim',
+        'MYOPS organization denied.': 'organization_entitlement',
+        'No authorized identity mapping.': 'identity_mapping',
+        'MYOPS identity provisioning failed.': 'auth_provisioning',
+        'MYOPS company provisioning failed.': 'workspace_provisioning',
+        'MYOPS company profile is unavailable.': 'onboarding_profile',
+        'Mapped identity is unavailable.': 'mapped_identity',
+        'Identity exchange failed.': 'identity_exchange',
+        'Business access denied.': 'business_membership',
+      };
+      const reason = error instanceof Error ? error.message : '';
+      console.warn('opsfinance_launch_denied', Object.hasOwn(stages, reason) ? stages[reason] : 'other');
+    }
     return NextResponse.json({error:'MYOPS launch could not be verified.'},{status:403,headers});
   }
 }
