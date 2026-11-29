@@ -10,7 +10,7 @@ export function provisioningProfile(value:unknown) {
 }
 
 /** Called only with a redeemed server grant and fresh central entitlement. */
-export async function provisionFinanceIdentity(admin:any,userRef:string,profile:unknown) {
+export async function provisionFinanceIdentity(admin:any,userRef:string,profile:unknown, target?: { organizationId: string; businessId: string }) {
  if(!/^[A-Za-z0-9_-]{43}$/.test(userRef))throw new Error('Invalid MYOPS identity.');
  const {name,company}=provisioningProfile(profile);
  const digest=createHash('sha256').update(`opsfinance:myops:${userRef}`).digest('hex');
@@ -26,9 +26,12 @@ export async function provisionFinanceIdentity(admin:any,userRef:string,profile:
  const user=lookup.data?.user;
  if(lookup.error||user?.id!==id||user.email!==email||!user.email_confirmed_at
   ||user.app_metadata?.myops_user_ref!==userRef||user.app_metadata?.myops_bridge!=='opsfinance-v1')throw new Error('MYOPS identity provisioning failed.');
- const result=await admin.rpc('opsfinance_provision_myops_identity',{
-  p_user_ref:userRef,p_user_id:id,p_email:email,p_display_name:name,p_company_name:company,
- });
- if(result.error||result.data?.supabase_user_id!==id||!result.data?.business_id)throw new Error('MYOPS company provisioning failed.');
+ const identity = {p_user_ref:userRef,p_user_id:id,p_email:email,p_display_name:name};
+ const result = target
+  ? await admin.rpc('opsfinance_bind_uat_identity', {
+    ...identity, p_organization_id:target.organizationId, p_business_id:target.businessId,
+  })
+  : await admin.rpc('opsfinance_provision_myops_identity',{...identity,p_company_name:company});
+ if(result.error||result.data?.supabase_user_id!==id||!result.data?.business_id||(target&&result.data.business_id!==target.businessId))throw new Error('MYOPS company provisioning failed.');
  return result.data as {supabase_user_id:string;business_id:string};
 }
