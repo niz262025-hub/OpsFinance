@@ -32,6 +32,15 @@ export async function provisionFinanceIdentity(admin:any,userRef:string,profile:
     ...identity, p_organization_id:target.organizationId, p_business_id:target.businessId,
   })
   : await admin.rpc('opsfinance_provision_myops_identity',{...identity,p_company_name:company});
+ if (target && result.error && process.env.VERCEL_ENV === 'preview') {
+  const code = result.error.code;
+  const message = result.error.message;
+  const known = ['Invalid MYOPS provisioning input', 'Provisioning target unavailable',
+    'Verified MYOPS identity required', 'Existing MYOPS identity cannot be reassigned',
+    'Provisioning target is already assigned'];
+  console.warn('opsfinance_bound_rpc_rejected', typeof code === 'string' && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(code) ? code : 'unknown',
+    known.includes(message) ? message : 'unclassified');
+ }
  if(result.error||result.data?.supabase_user_id!==id||!result.data?.business_id||(target&&result.data.business_id!==target.businessId))throw new Error('MYOPS company provisioning failed.');
  return result.data as {supabase_user_id:string;business_id:string};
 }
