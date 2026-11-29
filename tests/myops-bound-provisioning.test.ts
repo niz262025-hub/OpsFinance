@@ -1,6 +1,7 @@
+// @vitest-environment node
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { provisionFinanceIdentity } from '../lib/auth/myops-provisioning.ts';
+import { test } from 'vitest';
+import { provisionFinanceIdentity } from '../lib/auth/myops-provisioning';
 
 const ref = 'a'.repeat(43);
 const profile = { display_name: 'UAT User', company_name: 'UAT Company' };
