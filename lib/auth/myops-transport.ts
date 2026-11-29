@@ -73,8 +73,14 @@ export async function requestMyops(config: MyopsTransportConfig, endpoint: 'rede
   const headers = new Headers(request.headers);
   // Owner-approved, expiring preview access only. Never send the bearer to another
   // origin or production, and never follow redirects carrying it.
+  const configuredPreview = process.env.VERCEL_ENV === 'preview' && config.origin === process.env.MYOPS_ORIGIN;
+  const centralPreview = configuredPreview
+    && url.origin === 'https://southerndotcom-website-git-fix-stagi-3dae88-mohd-syaiful-nizam1.vercel.app';
+  const automationSecret = centralPreview ? process.env.MYOPS_CENTRAL_PREVIEW_BYPASS_SECRET : undefined;
   const previewShare = process.env.MYOPS_STAGING_SHARE_TOKEN;
-  if (process.env.VERCEL_ENV === 'preview' && previewShare && config.origin === process.env.MYOPS_ORIGIN) {
+  if (automationSecret) {
+    headers.set('x-vercel-protection-bypass', automationSecret);
+  } else if (configuredPreview && previewShare) {
     if (!/^[A-Za-z0-9_-]{16,256}$/.test(previewShare)) throw new Error('Invalid staging access configuration.');
     let entries = previewCookies.get(transport);
     if (!entries) { entries = new Map(); previewCookies.set(transport, entries); }
