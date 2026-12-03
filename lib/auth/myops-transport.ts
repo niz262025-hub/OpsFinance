@@ -75,7 +75,10 @@ export async function requestMyops(config: MyopsTransportConfig, endpoint: 'rede
   // origin or production, and never follow redirects carrying it.
   const configuredPreview = process.env.VERCEL_ENV === 'preview' && config.origin === process.env.MYOPS_ORIGIN;
   const centralPreview = configuredPreview
-    && url.origin === 'https://southerndotcom-website-git-fix-stagi-3dae88-mohd-syaiful-nizam1.vercel.app';
+    && (url.origin === 'https://southerndotcom-website-git-fix-stagi-3dae88-mohd-syaiful-nizam1.vercel.app'
+      || (url.origin === 'https://southerndotcom-website-git-uat-opsfi-fd6edd-mohd-syaiful-nizam1.vercel.app'
+        && process.env.VERCEL_GIT_COMMIT_REF === 'feature/central-org-workspace-binding'
+        && (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL) === 'https://tfwizcztyktdurmiynzs.supabase.co'));
   const automationSecret = centralPreview ? process.env.MYOPS_CENTRAL_PREVIEW_BYPASS_SECRET : undefined;
   const previewShare = process.env.MYOPS_STAGING_SHARE_TOKEN;
   if (automationSecret) {
