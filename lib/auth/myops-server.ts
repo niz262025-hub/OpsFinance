@@ -41,6 +41,11 @@ async function mappedIdentity(userRef: string, configured = clients(), onboardin
       organizationId, businessId:uatBusiness,
     });
   }
+  if (bound && process.env.VERCEL_ENV === 'production' && !error && !mapping && organizationId
+    && onboardingProfile && typeof onboardingProfile === 'object'
+    && 'workspace_provisioning' in onboardingProfile && onboardingProfile.workspace_provisioning === true) {
+    mapping = await provisionFinanceIdentity(admin,userRef,onboardingProfile,{organizationId});
+  }
   if(!bound&&!error&&!mapping&&onboardingProfile!==undefined&&process.env.VERCEL_ENV==='preview'
     &&process.env.OPSFINANCE_MYOPS_PROVISIONING_READY==='true') {
     mapping=await provisionFinanceIdentity(admin,userRef,onboardingProfile);

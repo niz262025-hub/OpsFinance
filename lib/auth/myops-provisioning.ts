@@ -10,7 +10,7 @@ export function provisioningProfile(value:unknown) {
 }
 
 /** Called only with a redeemed server grant and fresh central entitlement. */
-export async function provisionFinanceIdentity(admin:any,userRef:string,profile:unknown, target?: { organizationId: string; businessId: string }) {
+export async function provisionFinanceIdentity(admin:any,userRef:string,profile:unknown, target?: { organizationId: string; businessId?: string }) {
  if(!/^[A-Za-z0-9_-]{43}$/.test(userRef))throw new Error('Invalid MYOPS identity.');
  const {name,company}=provisioningProfile(profile);
  const digest=createHash('sha256').update(`opsfinance:myops:${userRef}`).digest('hex');
@@ -28,8 +28,8 @@ export async function provisionFinanceIdentity(admin:any,userRef:string,profile:
   ||user.app_metadata?.myops_user_ref!==userRef||user.app_metadata?.myops_bridge!=='opsfinance-v1')throw new Error('MYOPS identity provisioning failed.');
  const identity = {p_user_ref:userRef,p_user_id:id,p_email:email,p_display_name:name};
  const result = target
-  ? await admin.rpc('opsfinance_bind_uat_identity', {
-    ...identity, p_organization_id:target.organizationId, p_business_id:target.businessId,
+  ? await admin.rpc(target.businessId ? 'opsfinance_bind_uat_identity' : 'opsfinance_provision_bound_customer', {
+    ...identity, p_organization_id:target.organizationId, ...(target.businessId ? {p_business_id:target.businessId} : {p_company_name:company}),
   })
   : await admin.rpc('opsfinance_provision_myops_identity',{...identity,p_company_name:company});
  if (target && result.error && process.env.VERCEL_ENV === 'preview') {
@@ -41,6 +41,6 @@ export async function provisionFinanceIdentity(admin:any,userRef:string,profile:
   console.warn('opsfinance_bound_rpc_rejected', typeof code === 'string' && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(code) ? code : 'unknown',
     known.includes(message) ? message : 'unclassified');
  }
- if(result.error||result.data?.supabase_user_id!==id||!result.data?.business_id||(target&&result.data.business_id!==target.businessId))throw new Error('MYOPS company provisioning failed.');
+ if(result.error||result.data?.supabase_user_id!==id||!result.data?.business_id||(target?.businessId&&result.data.business_id!==target.businessId))throw new Error('MYOPS company provisioning failed.');
  return result.data as {supabase_user_id:string;business_id:string};
 }

@@ -40,6 +40,11 @@ test('concurrent bound provisioning reuses the app identity and targets only the
     assert.equal(args.p_business_id, target.businessId);
     assert.equal(args.p_user_ref, ref);
   }
+  await provisionFinanceIdentity(admin, ref, profile, { organizationId: target.organizationId });
+  assert.equal(calls[2][0], 'opsfinance_provision_bound_customer');
+  assert.equal(calls[2][1].p_organization_id, target.organizationId);
+  assert.equal(calls[2][1].p_company_name, profile.company_name);
+  assert.equal(calls[2][1].p_business_id, undefined);
 
   await assert.rejects(
     provisionFinanceIdentity(admin, ref, profile, { ...target, businessId: target.organizationId }),
