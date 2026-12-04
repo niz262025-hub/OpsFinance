@@ -12,7 +12,7 @@
     "test:watch": "vitest --environment jsdom",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:database": "node scripts/test-database-isolation.mjs"
+    "test:database": "node scripts/test-database-isolation.mjs && node scripts/test-customer-workspace-upgrade.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
