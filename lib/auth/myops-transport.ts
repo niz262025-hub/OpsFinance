@@ -1,3 +1,4 @@
+import { financeOrganizationBound } from './myops-organization-mode';
 import { financeAccessFromEntitlement } from './myops-trial-policy';
 import { createHash, createPrivateKey, randomBytes, sign } from 'node:crypto';
 
@@ -153,7 +154,7 @@ export async function redeemMyopsTicket(config: MyopsTransportConfig, ticket: st
       || !Number.isInteger(result.max_session_seconds) || result.max_session_seconds! <= 0 || result.max_session_seconds! > 43200) {
     throw new Error('Invalid MYOPS grant.');
   }
-  if (process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true' && !UUID.test(result.organization_id ?? '')) throw new Error('Invalid MYOPS organization.');
+  if (financeOrganizationBound() && !UUID.test(result.organization_id ?? '')) throw new Error('Invalid MYOPS organization.');
   return result as MyopsGrant;
 }
 
@@ -161,7 +162,7 @@ export async function redeemMyopsTicket(config: MyopsTransportConfig, ticket: st
 export async function checkMyopsEntitlement(config: MyopsTransportConfig, sessionId: string, activity: boolean,
   transport: typeof fetch = fetch, organizationId?: string) {
   if (!UUID.test(sessionId)) throw new Error('Invalid application session.');
-  const bound = process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true';
+  const bound = financeOrganizationBound();
   if (bound && (!organizationId || !UUID.test(organizationId))) throw new Error('Invalid MYOPS organization.');
   const result = await requestMyops(config, 'entitlement', {
     session_id: sessionId, product: 'opsfinance', activity, ...(bound ? { organization_id: organizationId } : {}),

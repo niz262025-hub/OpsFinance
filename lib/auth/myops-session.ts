@@ -1,3 +1,4 @@
+import { financeOrganizationBound } from './myops-organization-mode';
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, randomBytes } from 'node:crypto';
 import type { MyopsTransportConfig } from './myops-transport';
 import { myopsBrokerHeaders } from './myops-broker';
@@ -32,6 +33,9 @@ export function ssoConfig(): { transport: MyopsTransportConfig; appOrigin: strin
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.origin !== value) throw new Error('Invalid SSO origin.');
   }
+  if (process.env.VERCEL_ENV === 'production' && origin !== 'https://www.myops.com.my') {
+    throw new Error('Production SSO requires the live MYOPS Central origin.');
+  }
   const secret = process.env.MYOPS_APP_SESSION_SECRET ?? '';
   if (secret.length < 32 || !process.env.MYOPS_APP_PRIVATE_KEY) throw new Error('SSO configuration is incomplete.');
   // Reject passwords or malformed material masquerading as an Ed25519 private key.
@@ -61,7 +65,7 @@ export function openSession(value: string | undefined, secret: string, now = Dat
     if (session.version !== 1 || !UUID.test(session.sessionId) || !UUID.test(session.userId) || !UUID.test(session.businessId)
       || !/^[A-Za-z0-9_-]{43}$/.test(session.userRef) || typeof session.accessToken !== 'string' || !session.accessToken
       || (session.organizationId !== undefined && !UUID.test(session.organizationId))
-      || (process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true' && !session.organizationId)
+      || (financeOrganizationBound() && !session.organizationId)
       || !Number.isSafeInteger(session.expiresAt) || session.expiresAt <= now || session.expiresAt > now + 43200000) return null;
     return session;
   } catch { return null; }

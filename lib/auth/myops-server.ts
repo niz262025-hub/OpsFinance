@@ -1,3 +1,4 @@
+import { financeOrganizationBound } from './myops-organization-mode';
 import { installFinanceTrialClient } from './myops-trial-client';
 import { provisionFinanceIdentity } from './myops-provisioning';
 import { createClient } from '@supabase/supabase-js';
@@ -20,7 +21,7 @@ function clients() {
 }
 async function mappedIdentity(userRef: string, configured = clients(), onboardingProfile?: unknown, organizationId?: string) {
   const { url, key, admin } = configured;
-  const bound = process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true';
+  const bound = financeOrganizationBound();
   if (bound && !organizationId) throw new Error('Organization mapping required.');
   let query = admin.from(bound ? 'myops_organization_business_links' : 'myops_identity_links')
     .select('supabase_user_id,business_id').eq('user_ref', userRef).eq('enabled',true);
@@ -29,7 +30,7 @@ async function mappedIdentity(userRef: string, configured = clients(), onboardin
   let mapping=existing;
   const uatOrganization = process.env.OPSFINANCE_UAT_PROVISION_ORGANIZATION_ID;
   const uatBusiness = process.env.OPSFINANCE_UAT_PROVISION_BUSINESS_ID;
-  if (bound && !error && !mapping && onboardingProfile !== null
+  if (bound && process.env.VERCEL_ENV === 'preview' && !error && !mapping && onboardingProfile !== null
     && typeof onboardingProfile === 'object'
     && 'uat_workspace_provisioning' in onboardingProfile && onboardingProfile.uat_workspace_provisioning === true
     && url === 'https://tfwizcztyktdurmiynzs.supabase.co'
@@ -56,7 +57,7 @@ export async function establishMyopsSession(ticket: string): Promise<AppSession>
   try {
     const config = ssoConfig();
     const grant = await redeemMyopsTicket(config.transport, ticket);
-    const organizationId = process.env.VERCEL_ENV === 'preview' && process.env.OPSFINANCE_ORGANIZATION_BOUND === 'true' ? grant.organization_id?.toLowerCase() : undefined;
+    const organizationId = financeOrganizationBound() ? grant.organization_id?.toLowerCase() : undefined;
     // Check access before provisioning or minting any local identity/session.
     stage = 'initial_entitlement';
     await checkAccess(config.transport,grant.session_id,true,organizationId);
