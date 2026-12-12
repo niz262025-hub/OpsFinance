@@ -36,7 +36,7 @@ export async function middleware(request: NextRequest) {
         const {secret,transport}=ssoConfig();
         const session=openSession(request.cookies.get(MYOPS_COOKIE)?.value,secret);
         if(!session)throw new Error();
-        await checkMyopsEntitlement(transport,session.sessionId,false);
+        await checkMyopsEntitlement(transport, session.sessionId, false, fetch, session.organizationId);
       }catch{
         if(protectedApi)return NextResponse.json({error:'MYOPS authentication required.'},{status:401,headers:{'Cache-Control':'no-store'}});
         return NextResponse.redirect(new URL('/login',process.env.MYOPS_ORIGIN??'https://www.myops.com.my'));
