@@ -18,9 +18,22 @@ export async function POST(request:NextRequest) {
     return response;
   } catch (error) {
     if (process.env.VERCEL_ENV === 'preview') {
+      const stages: Record<string, string> = {
+        'SSO identity bridge is not configured.': 'identity_client_configuration',
+        'Invalid server broker configuration.': 'identity_broker_configuration',
+        'Invalid MYOPS grant.': 'grant_validation',
+        'Invalid MYOPS organization.': 'organization_claim',
+        'MYOPS organization denied.': 'organization_entitlement',
+        'No authorized identity mapping.': 'identity_mapping',
+        'MYOPS identity provisioning failed.': 'auth_provisioning',
+        'MYOPS company provisioning failed.': 'workspace_provisioning',
+        'MYOPS company profile is unavailable.': 'onboarding_profile',
+        'Mapped identity is unavailable.': 'mapped_identity',
+        'Identity exchange failed.': 'identity_exchange',
+        'Business access denied.': 'business_membership',
+      };
       const reason = error instanceof Error ? error.message : '';
-      const allowed = new Set(['SSO is not enabled for this deployment.','Invalid SSO origin.','SSO configuration is incomplete.','SSO identity bridge is not configured.','No authorized identity mapping.','Mapped identity is unavailable.','Identity exchange failed.','Business access denied.','MYOPS access could not be verified.','MYOPS access denied.','Invalid MYOPS grant.']);
-      console.warn('myops_launch_rejected', allowed.has(reason) ? reason : 'unclassified');
+      console.warn('opsfinance_launch_denied', Object.hasOwn(stages, reason) ? stages[reason] : 'other');
     }
     return NextResponse.json({error:'MYOPS launch could not be verified.'},{status:403,headers});
   }
