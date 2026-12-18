@@ -18,6 +18,13 @@ import { middleware } from '../middleware';
 describe('auth middleware session boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // This suite exercises the legacy local adapter and hosted fail-closed boundary.
+    // Isolate it from the runner's Preview environment.
+    vi.stubEnv('VERCEL_ENV', 'development');
+    vi.stubEnv('MYOPS_SSO_ENABLED', 'false');
+    vi.stubEnv('NEXT_PUBLIC_MYOPS_SSO_ENABLED', 'false');
+    vi.stubEnv('NEXT_PUBLIC_PREVIEW_AUTH_BYPASS', 'false');
+    vi.stubEnv('PREVIEW_AUTH_BYPASS', 'false');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'publishable-test-key');
     cookieAdapter.current = null;

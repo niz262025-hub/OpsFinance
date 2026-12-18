@@ -12,6 +12,8 @@ describe('Supabase browser client', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
+    // This suite exercises the legacy adapter. SSO has separate stateless-client tests.
+    vi.stubEnv('NEXT_PUBLIC_MYOPS_SSO_ENABLED', 'false');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'publishable-test-key');
   });

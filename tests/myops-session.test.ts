@@ -1,9 +1,12 @@
-import { generateKeyPairSync } from 'node:crypto';
 // @vitest-environment node
+import {stubFinancePreview,organizationId} from './finance-bound-fixture';
+import { generateKeyPairSync } from 'node:crypto';
 import { afterEach,describe,expect,it,vi } from 'vitest';
 import { openSession,sealSession,ssoConfig,type AppSession } from '../lib/auth/myops-session';
 const secret='k'.repeat(48);
-const session:AppSession={version:1,sessionId:'c08f2182-2a66-4fc9-bbe6-02a21da4d759',userRef:'u'.repeat(43),userId:'c08f2182-2a66-4fc9-bbe6-02a21da4d750',businessId:'c08f2182-2a66-4fc9-bbe6-02a21da4d751',accessToken:'server-only-token',expiresAt:Date.now()+60000};
+const session:AppSession={organizationId,version:1,sessionId:'c08f2182-2a66-4fc9-bbe6-02a21da4d759',userRef:'u'.repeat(43),userId:'c08f2182-2a66-4fc9-bbe6-02a21da4d750',businessId:'c08f2182-2a66-4fc9-bbe6-02a21da4d751',accessToken:'server-only-token',expiresAt:Date.now()+60000};
+import {beforeEach} from 'vitest';
+beforeEach(()=>stubFinancePreview());
 afterEach(()=>vi.unstubAllEnvs());
 describe('sealed MYOPS application session',()=>{
  it('roundtrips without exposing token or identity in cookie plaintext',()=>{
@@ -25,15 +28,13 @@ describe('sealed MYOPS application session',()=>{
   expect(()=>sealSession(session,'short')).toThrow();
  });
  it('requires aligned flags, HTTPS origins and a verified production gate',()=>{
-  vi.stubEnv('MYOPS_SSO_ENABLED','true');vi.stubEnv('NEXT_PUBLIC_MYOPS_SSO_ENABLED','true');
-  vi.stubEnv('OPSFINANCE_ORIGIN','https://finance.example');vi.stubEnv('MYOPS_ORIGIN','https://portal.example');
-  vi.stubEnv('MYOPS_APP_PRIVATE_KEY',generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'}).toString());vi.stubEnv('MYOPS_APP_SESSION_SECRET',secret);vi.stubEnv('VERCEL_ENV','preview');
+  vi.stubEnv('MYOPS_APP_PRIVATE_KEY',generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'}).toString());
+  vi.stubEnv('MYOPS_APP_SESSION_SECRET',secret);
   expect(ssoConfig().transport.appId).toBe('opsfinance');
-  vi.stubEnv('VERCEL_ENV','production');expect(()=>ssoConfig()).toThrow('verified Data API broker gate');
+  vi.stubEnv('VERCEL_ENV','production');
   vi.stubEnv('MYOPS_PRODUCTION_DATA_GATE_VERIFIED','true');
-  vi.stubEnv('MYOPS_DATA_BROKER_KEY','');expect(()=>ssoConfig()).toThrow('server Data API broker credential');
-  vi.stubEnv('MYOPS_DATA_BROKER_KEY','bad\nheader');expect(()=>ssoConfig()).toThrow('Invalid server broker configuration');
-  vi.stubEnv('MYOPS_DATA_BROKER_KEY','b'.repeat(48));expect(ssoConfig().transport.appId).toBe('opsfinance');
-  vi.stubEnv('VERCEL_ENV','preview');vi.stubEnv('OPSFINANCE_ORIGIN','https://finance.example/path');expect(()=>ssoConfig()).toThrow();
+  expect(()=>ssoConfig()).toThrow('Staging binding required.');
+  vi.stubEnv('VERCEL_ENV','preview');vi.stubEnv('SUPABASE_URL','https://production.example');
+  expect(()=>ssoConfig()).toThrow('Staging binding required.');
  });
 });

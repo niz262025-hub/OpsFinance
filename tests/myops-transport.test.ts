@@ -1,11 +1,13 @@
 // @vitest-environment node
+import {stubFinancePreview,centralOrigin,organizationId} from './finance-bound-fixture';
 import { generateKeyPairSync, createHash, verify } from 'node:crypto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson, checkMyopsEntitlement, redeemMyopsTicket, requestMyops, signMyopsRequest } from '../lib/auth/myops-transport';
 
 const pair = generateKeyPairSync('ed25519');
-const config = { origin: 'https://myops.example', appId: 'opsfinance', keyVersion: 'current' as const,
+const config = { origin: centralOrigin, appId: 'opsfinance', keyVersion: 'current' as const,
   privateKey: pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() };
+beforeEach(()=>stubFinancePreview());
 afterEach(()=>{vi.unstubAllEnvs();vi.restoreAllMocks();});
 
 describe('MYOPS signed server transport', () => {
@@ -15,15 +17,15 @@ describe('MYOPS signed server transport', () => {
     let now=1793000000000;vi.spyOn(Date,'now').mockImplementation(()=>now);
     const transport=vi.fn().mockImplementation(async(url,init)=>init.method==='GET'
       ? new Response(null,{status:307,headers:{location:new URL(url).pathname,'Set-Cookie':'_vercel_jwt=preview-auth; HttpOnly; Secure'}})
-      : new Response(JSON.stringify({entitled:true,session_active:true}),{status:200}));
+      : new Response(JSON.stringify({entitled:true,session_active:true,organization_id:organizationId}),{status:200}));
     const id='c08f2182-2a66-4fc9-bbe6-02a21da4d759';
-    await Promise.all([checkMyopsEntitlement(config,id,false,transport),checkMyopsEntitlement(config,id,true,transport)]);
+    await Promise.all([checkMyopsEntitlement(config,id,false,transport,organizationId),checkMyopsEntitlement(config,id,true,transport,organizationId)]);
     expect(transport.mock.calls.filter(c=>c[1].method==='GET')).toHaveLength(1);
     expect(transport.mock.calls.filter(c=>c[1].method==='POST')).toHaveLength(2);
-    now+=30001;await checkMyopsEntitlement(config,id,false,transport);
+    now+=30001;await checkMyopsEntitlement(config,id,false,transport,organizationId);
     expect(transport.mock.calls.filter(c=>c[1].method==='GET')).toHaveLength(2);
     transport.mockImplementation(async()=>new Response('{}',{status:403}));
-    await expect(checkMyopsEntitlement(config,id,false,transport)).rejects.toThrow();
+    await expect(checkMyopsEntitlement(config,id,false,transport,organizationId)).rejects.toThrow();
   });
 
   it('limits temporary preview access to the configured portal and refuses production forwarding',async()=>{
@@ -79,7 +81,7 @@ describe('MYOPS signed server transport', () => {
 
 describe('MYOPS response boundaries', () => {
   const grant = { session_id: 'c08f2182-2a66-4fc9-bbe6-02a21da4d759', user_ref: 'x'.repeat(43),
-    product: 'opsfinance', idle_seconds: 900, max_session_seconds: 43200 };
+    product: 'opsfinance', organization_id:organizationId, idle_seconds: 900, max_session_seconds: 43200 };
   const response = (data: unknown) => vi.fn().mockResolvedValue({ ok: true, json: async () => data });
   it('rejects malformed tickets before network access', async () => {
     const transport = response(grant);
@@ -96,10 +98,10 @@ describe('MYOPS response boundaries', () => {
   it('denies expired, revoked, missing and nonboolean entitlement responses', async () => {
     for (const data of [null, {}, { entitled: true }, { entitled: 'true', session_active: true },
       { entitled: true, session_active: false }]) {
-      await expect(checkMyopsEntitlement(config, grant.session_id, false, response(data))).rejects.toThrow();
+      await expect(checkMyopsEntitlement(config, grant.session_id, false, response(data),organizationId)).rejects.toThrow();
     }
-    const transport = response({ entitled: true, session_active: true });
-    await expect(checkMyopsEntitlement(config, grant.session_id, false, transport)).resolves.toEqual({mode:'paid'});
-    expect(JSON.parse(transport.mock.calls[0][1].body)).toEqual({ session_id: grant.session_id, product: 'opsfinance', activity: false });
+    const transport = response({ entitled: true, session_active: true, organization_id:organizationId });
+    await expect(checkMyopsEntitlement(config, grant.session_id, false, transport,organizationId)).resolves.toEqual({mode:'paid'});
+    expect(JSON.parse(transport.mock.calls[0][1].body)).toEqual({ session_id: grant.session_id, product: 'opsfinance', activity: false, organization_id:organizationId });
   });
 });
